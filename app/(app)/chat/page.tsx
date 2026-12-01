@@ -1,11 +1,21 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ChatView } from "@/components/chat/ChatView";
 import type { UiMessage } from "@/components/chat/types";
+import { PixelLoading } from "@/components/pixel/PixelLoading";
 import { getAllowedUser } from "@/lib/auth/session";
 import { createChatStore } from "@/lib/chat/store";
 import type { Correction } from "@/lib/ai/schemas";
 
-export default async function ChatPage() {
+export default function ChatPage() {
+  return (
+    <Suspense fallback={<PixelLoading />}>
+      <ChatLoader />
+    </Suspense>
+  );
+}
+
+async function ChatLoader() {
   const auth = await getAllowedUser();
   if (!auth) redirect("/login");
 

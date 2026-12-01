@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { PixelLoading } from "@/components/pixel/PixelLoading";
 import { ProgressView, type ProgressData } from "@/components/progress/ProgressView";
 import { getAllowedUser } from "@/lib/auth/session";
 import { LEVELS, type Level } from "@/lib/ai/schemas";
@@ -6,7 +8,15 @@ import { computeStreak } from "@/lib/progress/streak";
 import { topCategoryCounts } from "@/lib/progress/summary";
 import { istanbulDay } from "@/lib/usage/limit";
 
-export default async function ProgressPage() {
+export default function ProgressPage() {
+  return (
+    <Suspense fallback={<PixelLoading />}>
+      <ProgressLoader />
+    </Suspense>
+  );
+}
+
+async function ProgressLoader() {
   const auth = await getAllowedUser();
   if (!auth) redirect("/login");
   const { supabase, userId } = auth;
