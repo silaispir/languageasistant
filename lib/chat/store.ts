@@ -16,7 +16,8 @@ export type SavedTurn = {
 export interface ChatStore {
   getUsage(day: string): Promise<number>;
   getLevel(): Promise<Level | null>;
-  getRecent(kind: MessageKind, limit: number): Promise<Anthropic.MessageParam[]>;
+  /** Most recent messages of `kind`, oldest first; only those created at/after `since` when given. */
+  getRecent(kind: MessageKind, limit: number, since?: string): Promise<Anthropic.MessageParam[]>;
   /** Writes both messages, mistakes (chat only), bumps usage and marks the practice day. */
   saveTurn(turn: SavedTurn): Promise<void>;
 }
@@ -49,14 +50,14 @@ export function createChatStore(supabase: ServerSupabase, userId: string): ChatS
       return level && LEVELS.includes(level) ? level : null;
     },
 
-    async getRecent(kind, limit) {
-      const { data, error } = await supabase
+    async getRecent(kind, limit, since) {
+      let query = supabase
         .from("messages")
         .select("role, content")
         .eq("user_id", userId)
-        .eq("kind", kind)
-        .order("id", { ascending: false })
-        .limit(limit);
+        .eq("kind", kind);
+      if (since) query = query.gte("created_at", since);
+      const { data, error } = await query.order("id", { ascending: false }).limit(limit);
       check(error);
       return (data ?? [])
         .reverse()
