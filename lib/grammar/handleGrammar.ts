@@ -3,12 +3,14 @@ import { AiError } from "@/lib/ai/errors";
 import { generateGrammarTest, judgeGaps, type GrammarQuestion } from "@/lib/ai/grammar";
 import type { Level } from "@/lib/ai/schemas";
 import type { HandlerResult } from "@/lib/chat/handleChat";
+import type { UsageStore } from "@/lib/chat/store";
+import { GENERATION_COST, istanbulDay, isOverLimit } from "@/lib/usage/limit";
 import { gradeGapLocal, gradeMcq, shouldSuggestRetest } from "./grade";
 import { pickTopCategories } from "./pick";
 
 export type MistakeRow = { category: string; created_at: string; wrong: string; correct: string };
 
-export interface GrammarStore {
+export interface GrammarStore extends UsageStore {
   getLevel(): Promise<Level | null>;
   getRecentMistakes(): Promise<MistakeRow[]>;
   createTest(questions: GrammarQuestion[]): Promise<string>;
@@ -16,7 +18,7 @@ export interface GrammarStore {
   completeTest(id: string, answers: unknown[], score: number): Promise<void>;
 }
 
-export type GrammarDeps = { store: GrammarStore; anthropic: Anthropic; now: Date };
+export type GrammarDeps = { store: GrammarStore; anthropic: Anthropic; now: Date; limit: number };
 
 /** What the browser sees: no answers, no explanations until submit. */
 export type PublicGrammarQuestion =
@@ -47,10 +49,14 @@ async function guard(fn: () => Promise<HandlerResult>): Promise<HandlerResult> {
 
 export async function handleGrammar(deps: GrammarDeps, body: unknown): Promise<HandlerResult> {
   const b = (body ?? {}) as { action?: unknown; testId?: unknown; answers?: unknown };
+  const day = istanbulDay(deps.now);
 
   if (b.action === "create") {
     const level = await deps.store.getLevel();
     if (!level) return { status: 409, json: { error: "no_level" } };
+    if (isOverLimit(await deps.store.getUsage(day), deps.limit)) {
+      return { status: 429, json: { error: "daily_limit" } };
+    }
     const mistakes = await deps.store.getRecentMistakes();
     const categories = pickTopCategories(mistakes, deps.now);
     const examples = mistakes
@@ -60,6 +66,7 @@ export async function handleGrammar(deps: GrammarDeps, body: unknown): Promise<H
 
     return guard(async () => {
       const questions = await generateGrammarTest(deps.anthropic, { level, categories, examples });
+      await deps.store.bumpUsage(day, GENERATION_COST);
       const testId = await deps.store.createTest(questions);
       return { status: 200, json: { testId, categories, questions: questions.map(toPublic) } };
     });
@@ -90,6 +97,7 @@ export async function handleGrammar(deps: GrammarDeps, body: unknown): Promise<H
         })),
       );
       unclear.forEach(({ i }, k) => (verdicts[i] = judged[k]));
+      if (unclear.length > 0) await deps.store.bumpUsage(day, 1);
 
       const results: GrammarResult[] = test.questions.map((q, i) => ({
         correct: verdicts[i] === true,

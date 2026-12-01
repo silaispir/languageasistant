@@ -8,8 +8,11 @@ function check(error: { message: string } | null) {
 }
 
 export function createGrammarStore(supabase: ServerSupabase, userId: string, now: Date): GrammarStore {
+  const chat = createChatStore(supabase, userId);
   return {
-    getLevel: () => createChatStore(supabase, userId).getLevel(),
+    getLevel: () => chat.getLevel(),
+    getUsage: (day) => chat.getUsage(day),
+    bumpUsage: (day, amount) => chat.bumpUsage(day, amount),
 
     async getRecentMistakes() {
       const since = new Date(now.getTime() - 14 * 86_400_000).toISOString();

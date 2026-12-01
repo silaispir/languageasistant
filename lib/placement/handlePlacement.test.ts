@@ -11,6 +11,7 @@ const QUESTIONS = Array.from({ length: 7 }, (_, i) => q(i));
 function stores(over: { chat?: Partial<ChatStore>; placement?: Partial<PlacementStore> } = {}) {
   const chatStore: ChatStore = {
     getUsage: vi.fn().mockResolvedValue(0),
+    bumpUsage: vi.fn().mockResolvedValue(1),
     getLevel: vi.fn().mockResolvedValue(null),
     getRecent: vi.fn().mockResolvedValue([]),
     saveTurn: vi.fn().mockResolvedValue(undefined),
@@ -43,6 +44,31 @@ describe("handlePlacement", () => {
     expect(json.questions).toHaveLength(7);
     for (const question of json.questions) expect(question).not.toHaveProperty("answerIndex");
     expect(s.placementStore.createTest).toHaveBeenCalledWith(QUESTIONS);
+  });
+
+  it("start returns 429 at the daily limit without calling Claude", async () => {
+    const s = stores({ chat: { getUsage: vi.fn().mockResolvedValue(200) } });
+    const { client, parse } = anthropic();
+    const res = await handlePlacement({ ...s, anthropic: client, now: NOW, limit: 200 }, { action: "start" });
+    expect(res).toEqual({ status: 429, json: { error: "daily_limit" } });
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  it("start charges the generation cost to today's usage", async () => {
+    const s = stores();
+    const { client } = anthropic({ stop_reason: "end_turn", parsed_output: { questions: QUESTIONS } });
+    await handlePlacement({ ...s, anthropic: client, now: NOW, limit: 200 }, { action: "start" });
+    expect(s.chatStore.bumpUsage).toHaveBeenCalledWith("2026-12-02", 3);
+  });
+
+  it("finish charges one unit", async () => {
+    const s = stores();
+    const { client } = anthropic({ stop_reason: "end_turn", parsed_output: { level: "B1", summary_tr: "x" } });
+    await handlePlacement(
+      { ...s, anthropic: client, now: NOW, limit: 200 },
+      { action: "finish", testId: "t1", answers: [] },
+    );
+    expect(s.chatStore.bumpUsage).toHaveBeenCalledWith("2026-12-02", 1);
   });
 
   it("chat saves the turn as placement and counts toward the daily limit", async () => {

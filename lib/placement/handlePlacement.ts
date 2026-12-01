@@ -6,7 +6,7 @@ import type { Level } from "@/lib/ai/schemas";
 import type { ChatStore } from "@/lib/chat/store";
 import { validateMessage } from "@/lib/chat/validate";
 import type { HandlerResult } from "@/lib/chat/handleChat";
-import { istanbulDay, isOverLimit } from "@/lib/usage/limit";
+import { GENERATION_COST, istanbulDay, isOverLimit } from "@/lib/usage/limit";
 
 export interface PlacementStore {
   createTest(questions: Mcq[]): Promise<string>;
@@ -42,10 +42,15 @@ async function guard(fn: () => Promise<HandlerResult>): Promise<HandlerResult> {
 
 export async function handlePlacement(deps: PlacementDeps, body: unknown): Promise<HandlerResult> {
   const b = (body ?? {}) as { action?: unknown; testId?: unknown; text?: unknown; answers?: unknown };
+  const day = istanbulDay(deps.now);
 
   if (b.action === "start") {
+    if (isOverLimit(await deps.chatStore.getUsage(day), deps.limit)) {
+      return { status: 429, json: { error: "daily_limit" } };
+    }
     return guard(async () => {
       const questions = await generatePlacementQuestions(deps.anthropic);
+      await deps.chatStore.bumpUsage(day, GENERATION_COST);
       const testId = await deps.placementStore.createTest(questions);
       const publicQuestions: PublicMcq[] = questions.map((q) => ({
         prompt: q.prompt,
@@ -63,7 +68,6 @@ export async function handlePlacement(deps: PlacementDeps, body: unknown): Promi
   if (b.action === "chat") {
     const valid = validateMessage(b.text);
     if (!valid.ok) return { status: 400, json: { error: valid.error } };
-    const day = istanbulDay(deps.now);
     if (isOverLimit(await deps.chatStore.getUsage(day), deps.limit)) {
       return { status: 429, json: { error: "daily_limit" } };
     }
@@ -96,6 +100,7 @@ export async function handlePlacement(deps: PlacementDeps, body: unknown): Promi
         transcript,
         mcq: test.questions.map((question, i) => ({ question, chosen: answers[i] })),
       });
+      await deps.chatStore.bumpUsage(day, 1);
       const score = test.questions.filter((q, i) => answers[i] === q.answerIndex).length;
       await deps.placementStore.completeTest(b.testId as string, answers, score);
       await deps.placementStore.setLevel(result.level, deps.now);

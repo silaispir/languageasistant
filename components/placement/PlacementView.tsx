@@ -17,6 +17,8 @@ import { QuestionCard } from "./QuestionCard";
 type Item = { type: "msg"; msg: UiMessage } | { type: "mcq"; index: number };
 type Result = { level: Level; summary_tr: string };
 
+const LIMIT_MESSAGE = "Bugünkü hakkın doldu. Yarın devam edelim! ✿";
+
 const INTRO: UiMessage = {
   role: "assistant",
   content: "Hi! I'm Mochi 🐾 Let's chat a little so I can learn your level. Tell me about yourself!",
@@ -44,6 +46,7 @@ export function PlacementView() {
   const [mood, setMood] = useState<MochiMood>("thinking");
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [limited, setLimited] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -51,6 +54,10 @@ export function PlacementView() {
   }, [items, result, error]);
 
   function applyStart(res: { status: number; json: { testId: string; questions: PublicMcq[] } }) {
+    if (res.status === 429) {
+      hitLimit();
+      return;
+    }
     if (res.status !== 200) {
       setError("Sorular hazırlanamadı.");
       setMood("idle");
@@ -70,9 +77,17 @@ export function PlacementView() {
     return () => {
       cancelled = true;
     };
+    // Runs once on mount; applyStart only calls state setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const current = plan[step];
+
+  function hitLimit() {
+    setLimited(true);
+    setError(LIMIT_MESSAGE);
+    setMood("idle");
+  }
 
   function retryStart() {
     setError(null);
@@ -104,8 +119,8 @@ export function PlacementView() {
     const res = await post({ action: "chat", testId, text });
     setBusy(false);
     if (res.status === 429) {
-      setError("Bugünkü mesaj hakkın doldu. Yarın devam edelim! ✿");
-      setMood("idle");
+      hitLimit();
+      setItems((l) => l.slice(0, -1));
       return;
     }
     if (res.status !== 200) {
@@ -206,7 +221,11 @@ export function PlacementView() {
         {error && (
           <div className="px-note" style={{ display: "grid", gap: 6 }}>
             {error}
-            {!testId && <PixelButton secondary onClick={retryStart}>Tekrar dene</PixelButton>}
+            {!testId && !limited && (
+              <PixelButton secondary onClick={retryStart}>
+                Tekrar dene
+              </PixelButton>
+            )}
             {current?.type === "done" && (
               <PixelButton secondary onClick={() => void finish(answers)}>
                 Tekrar dene
@@ -232,7 +251,7 @@ export function PlacementView() {
               void sendChat();
             }
           }}
-          disabled={!awaitingChat || !testId || busy}
+          disabled={!awaitingChat || !testId || busy || limited}
           rows={1}
           aria-label="Mesaj"
           placeholder={awaitingChat ? "Type here..." : "Soruyu cevapla ↑"}
@@ -240,7 +259,7 @@ export function PlacementView() {
         />
         <PixelButton
           type="submit"
-          disabled={!awaitingChat || !testId || busy || !draft.trim() || draft.trim().length > MAX_MESSAGE_CHARS}
+          disabled={!awaitingChat || !testId || busy || limited || !draft.trim() || draft.trim().length > MAX_MESSAGE_CHARS}
         >
           Gönder
         </PixelButton>

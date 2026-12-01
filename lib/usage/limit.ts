@@ -18,3 +18,6 @@ export function dailyLimit(): number {
   const n = Number(process.env.DAILY_MESSAGE_LIMIT);
   return Number.isFinite(n) && n > 0 ? n : 200;
 }
+
+/** Quota units: a chat turn costs 1; generating a whole test costs more. */
+export const GENERATION_COST = 3;

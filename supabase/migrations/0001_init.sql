@@ -63,3 +63,53 @@ begin
       'create policy "own rows" on public.%I for all using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
   end loop;
 end $$;
+
+-- Atomic daily quota bump. Runs as the caller, so RLS still applies.
+create or replace function public.bump_usage(p_day date, p_amount int default 1)
+returns int
+language sql
+security invoker
+set search_path = public
+as $$
+  insert into public.usage_daily (user_id, day, count)
+  values (auth.uid(), p_day, p_amount)
+  on conflict (user_id, day) do update set count = public.usage_daily.count + excluded.count
+  returning count;
+$$;
+
+-- Saves one chat/placement turn in a single transaction:
+-- both messages, mistakes (chat only), +1 usage, practice day.
+create or replace function public.save_turn(
+  p_kind text,
+  p_user_text text,
+  p_reply text,
+  p_corrections jsonb,
+  p_day date
+)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  insert into public.messages (user_id, role, content, corrections, kind)
+  values
+    (auth.uid(), 'user', p_user_text, '[]'::jsonb, p_kind),
+    (auth.uid(), 'assistant', p_reply, coalesce(p_corrections, '[]'::jsonb), p_kind);
+
+  if p_kind = 'chat' then
+    insert into public.mistakes (user_id, category, wrong, correct, explanation_tr)
+    select auth.uid(), c->>'category', c->>'wrong', c->>'correct', c->>'explanation_tr'
+    from jsonb_array_elements(coalesce(p_corrections, '[]'::jsonb)) as c;
+  end if;
+
+  perform public.bump_usage(p_day, 1);
+
+  insert into public.practice_days (user_id, day)
+  values (auth.uid(), p_day)
+  on conflict do nothing;
+end;
+$$;
+
+grant execute on function public.bump_usage(date, int) to authenticated;
+grant execute on function public.save_turn(text, text, text, jsonb, date) to authenticated;

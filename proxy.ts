@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { isAllowedEmail } from "@/lib/auth/allowlist";
+import { redirectKeepingCookies } from "@/lib/auth/redirect";
 
 const PUBLIC_PATHS = ["/login", "/auth/callback"];
 
@@ -33,11 +34,12 @@ export async function proxy(request: NextRequest) {
   if (path.startsWith("/api/")) return response; // API routes check access themselves
 
   if (!user) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return redirectKeepingCookies(response, new URL("/login", request.url));
   }
   if (!isAllowedEmail(user.email, process.env.ALLOWED_EMAILS ?? "")) {
     await supabase.auth.signOut();
-    return NextResponse.redirect(new URL("/login?denied=1", request.url));
+    // `response` now carries the cleared session cookies.
+    return redirectKeepingCookies(response, new URL("/login?denied=1", request.url));
   }
   return response;
 }

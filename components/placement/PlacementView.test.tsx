@@ -49,4 +49,30 @@ describe("<PlacementView>", () => {
     const finish = calls.find((c) => c.action === "finish");
     expect(finish?.answers).toEqual([1, 1, 1, 1, 1, 1, 1]);
   });
+
+  it("locks the input and keeps no orphan bubble on 429", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string);
+        if (body.action === "start") return { status: 200, json: async () => ({ testId: "t1", questions }) };
+        return { status: 429, json: async () => ({ error: "daily_limit" }) };
+      }),
+    );
+    const user = userEvent.setup();
+    render(<PlacementView />);
+    await screen.findByPlaceholderText("Type here...");
+    await user.type(screen.getByRole("textbox"), "hello{Enter}");
+
+    expect(await screen.findByText(/yarın devam edelim/i)).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toBeDisabled();
+    expect(screen.queryByText("hello")).not.toBeInTheDocument();
+  });
+
+  it("shows the limit message when starting at the limit", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ status: 429, json: async () => ({ error: "daily_limit" }) })));
+    render(<PlacementView />);
+    expect(await screen.findByText(/yarın devam edelim/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /tekrar dene/i })).not.toBeInTheDocument();
+  });
 });

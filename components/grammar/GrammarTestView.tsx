@@ -39,7 +39,13 @@ export function GrammarTestView({ level }: { level: Level | null }) {
     setPhase({ name: "loading" });
     const res = await post({ action: "create" });
     if (res.status !== 200) {
-      setError(res.status === 409 ? "Önce seviye testini yapalım." : "Test hazırlanamadı, tekrar dene.");
+      setError(
+        res.status === 409
+          ? "Önce seviye testini yapalım."
+          : res.status === 429
+            ? "Bugünkü hakkın doldu. Yarın yeni bir test yapalım! ✿"
+            : "Test hazırlanamadı, tekrar dene.",
+      );
       setPhase({ name: "intro" });
       return;
     }

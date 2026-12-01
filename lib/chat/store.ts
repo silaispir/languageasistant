@@ -12,13 +12,19 @@ export type SavedTurn = {
   day: string;
 };
 
-/** Everything the chat flow needs from the database, so it can be faked in tests. */
-export interface ChatStore {
+/** Daily quota counter (Europe/Istanbul days). */
+export interface UsageStore {
   getUsage(day: string): Promise<number>;
+  /** Atomically adds `amount` to today's count and returns the new total. */
+  bumpUsage(day: string, amount: number): Promise<number>;
+}
+
+/** Everything the chat flow needs from the database, so it can be faked in tests. */
+export interface ChatStore extends UsageStore {
   getLevel(): Promise<Level | null>;
   /** Most recent messages of `kind`, oldest first; only those created at/after `since` when given. */
   getRecent(kind: MessageKind, limit: number, since?: string): Promise<Anthropic.MessageParam[]>;
-  /** Writes both messages, mistakes (chat only), bumps usage and marks the practice day. */
+  /** One transaction: both messages, mistakes (chat only), +1 usage, practice day. */
   saveTurn(turn: SavedTurn): Promise<void>;
 }
 
@@ -65,47 +71,20 @@ export function createChatStore(supabase: ServerSupabase, userId: string): ChatS
     },
 
     async saveTurn({ kind, userText, reply, corrections, day }) {
-      check(
-        (
-          await supabase.from("messages").insert([
-            { user_id: userId, role: "user", content: userText, kind },
-            { user_id: userId, role: "assistant", content: reply, corrections, kind },
-          ])
-        ).error,
-      );
+      const { error } = await supabase.rpc("save_turn", {
+        p_kind: kind,
+        p_user_text: userText,
+        p_reply: reply,
+        p_corrections: corrections,
+        p_day: day,
+      });
+      check(error);
+    },
 
-      if (kind === "chat" && corrections.length > 0) {
-        check(
-          (
-            await supabase.from("mistakes").insert(
-              corrections.map((c) => ({
-                user_id: userId,
-                category: c.category,
-                wrong: c.wrong,
-                correct: c.correct,
-                explanation_tr: c.explanation_tr,
-              })),
-            )
-          ).error,
-        );
-      }
-
-      const current = await this.getUsage(day);
-      check(
-        (
-          await supabase
-            .from("usage_daily")
-            .upsert({ user_id: userId, day, count: current + 1 }, { onConflict: "user_id,day" })
-        ).error,
-      );
-
-      check(
-        (
-          await supabase
-            .from("practice_days")
-            .upsert({ user_id: userId, day }, { onConflict: "user_id,day", ignoreDuplicates: true })
-        ).error,
-      );
+    async bumpUsage(day, amount) {
+      const { data, error } = await supabase.rpc("bump_usage", { p_day: day, p_amount: amount });
+      check(error);
+      return data as number;
     },
   };
 }

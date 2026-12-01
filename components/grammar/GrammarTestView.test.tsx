@@ -54,4 +54,11 @@ describe("<GrammarTestView>", () => {
     render(<GrammarTestView level={null} />);
     expect(screen.getByRole("link", { name: /seviye testine git/i })).toHaveAttribute("href", "/placement");
   });
+
+  it("explains the daily limit when creating a test at the limit", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ status: 429, json: async () => ({ error: "daily_limit" }) })));
+    render(<GrammarTestView level="B1" />);
+    await userEvent.setup().click(screen.getByRole("button", { name: /teste başla/i }));
+    expect(await screen.findByText(/bugünkü hakkın doldu/i)).toBeInTheDocument();
+  });
 });

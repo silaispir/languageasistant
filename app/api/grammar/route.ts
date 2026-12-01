@@ -3,6 +3,7 @@ import { getAllowedUser } from "@/lib/auth/session";
 import { getAnthropic } from "@/lib/ai/client";
 import { handleGrammar } from "@/lib/grammar/handleGrammar";
 import { createGrammarStore } from "@/lib/grammar/store";
+import { dailyLimit } from "@/lib/usage/limit";
 
 export async function POST(request: Request) {
   const auth = await getAllowedUser();
@@ -11,7 +12,7 @@ export async function POST(request: Request) {
   const now = new Date();
   const body = await request.json().catch(() => null);
   const res = await handleGrammar(
-    { store: createGrammarStore(auth.supabase, auth.userId, now), anthropic: getAnthropic(), now },
+    { store: createGrammarStore(auth.supabase, auth.userId, now), anthropic: getAnthropic(), now, limit: dailyLimit() },
     body,
   );
   return NextResponse.json(res.json, { status: res.status });

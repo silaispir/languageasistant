@@ -8,6 +8,7 @@ const NOW = new Date("2026-12-02T10:00:00Z");
 function fakeStore(overrides: Partial<ChatStore> = {}): ChatStore {
   return {
     getUsage: vi.fn().mockResolvedValue(0),
+    bumpUsage: vi.fn().mockResolvedValue(1),
     getLevel: vi.fn().mockResolvedValue("B1"),
     getRecent: vi.fn().mockResolvedValue([]),
     saveTurn: vi.fn().mockResolvedValue(undefined),
