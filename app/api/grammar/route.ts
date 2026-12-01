@@ -1,0 +1,18 @@
+import { NextResponse } from "next/server";
+import { getAllowedUser } from "@/lib/auth/session";
+import { getAnthropic } from "@/lib/ai/client";
+import { handleGrammar } from "@/lib/grammar/handleGrammar";
+import { createGrammarStore } from "@/lib/grammar/store";
+
+export async function POST(request: Request) {
+  const auth = await getAllowedUser();
+  if (!auth) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  const now = new Date();
+  const body = await request.json().catch(() => null);
+  const res = await handleGrammar(
+    { store: createGrammarStore(auth.supabase, auth.userId, now), anthropic: getAnthropic(), now },
+    body,
+  );
+  return NextResponse.json(res.json, { status: res.status });
+}
