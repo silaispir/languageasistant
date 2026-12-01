@@ -1,0 +1,30 @@
+import { redirect } from "next/navigation";
+import { ChatView } from "@/components/chat/ChatView";
+import type { UiMessage } from "@/components/chat/types";
+import { getAllowedUser } from "@/lib/auth/session";
+import { createChatStore } from "@/lib/chat/store";
+import type { Correction } from "@/lib/ai/schemas";
+
+export default async function ChatPage() {
+  const auth = await getAllowedUser();
+  if (!auth) redirect("/login");
+
+  const level = await createChatStore(auth.supabase, auth.userId).getLevel();
+  if (!level) redirect("/placement");
+
+  const { data } = await auth.supabase
+    .from("messages")
+    .select("role, content, corrections")
+    .eq("user_id", auth.userId)
+    .eq("kind", "chat")
+    .order("id", { ascending: false })
+    .limit(50);
+
+  const initial: UiMessage[] = (data ?? []).reverse().map((m) => ({
+    role: m.role as UiMessage["role"],
+    content: m.content as string,
+    corrections: (m.corrections as Correction[] | null) ?? [],
+  }));
+
+  return <ChatView initialMessages={initial} level={level} />;
+}
