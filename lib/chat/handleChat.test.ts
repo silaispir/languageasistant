@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import type Anthropic from "@anthropic-ai/sdk";
+import { fakeLlm } from "@/lib/ai/fakeLlm";
 import { handleChat } from "./handleChat";
 import type { ChatStore } from "./store";
 
@@ -17,9 +17,8 @@ function fakeStore(overrides: Partial<ChatStore> = {}): ChatStore {
 }
 
 function fakeAnthropic(response: unknown | Error) {
-  const parse =
-    response instanceof Error ? vi.fn().mockRejectedValue(response) : vi.fn().mockResolvedValue(response);
-  return { client: { messages: { parse } } as unknown as Anthropic, parse };
+  const { llm, generateJson } = fakeLlm(response);
+  return { client: llm, parse: generateJson };
 }
 
 const ok = {
@@ -37,7 +36,7 @@ describe("handleChat", () => {
   it("returns 429 at the daily limit without calling Claude", async () => {
     const store = fakeStore({ getUsage: vi.fn().mockResolvedValue(200) });
     const { client, parse } = fakeAnthropic(ok);
-    const res = await handleChat({ store, anthropic: client, now: NOW, limit: 200 }, { text: "hi" });
+    const res = await handleChat({ store, llm: client, now: NOW, limit: 200 }, { text: "hi" });
     expect(res.status).toBe(429);
     expect(res.json).toEqual({ error: "daily_limit" });
     expect(parse).not.toHaveBeenCalled();
@@ -46,7 +45,7 @@ describe("handleChat", () => {
   it("returns 400 for too-long text", async () => {
     const store = fakeStore();
     const { client } = fakeAnthropic(ok);
-    const res = await handleChat({ store, anthropic: client, now: NOW, limit: 200 }, { text: "a".repeat(1001) });
+    const res = await handleChat({ store, llm: client, now: NOW, limit: 200 }, { text: "a".repeat(1001) });
     expect(res.status).toBe(400);
     expect(res.json).toEqual({ error: "too_long" });
   });
@@ -54,7 +53,7 @@ describe("handleChat", () => {
   it("returns 502 and saves nothing when Claude fails", async () => {
     const store = fakeStore();
     const { client } = fakeAnthropic(new Error("down"));
-    const res = await handleChat({ store, anthropic: client, now: NOW, limit: 200 }, { text: "hi" });
+    const res = await handleChat({ store, llm: client, now: NOW, limit: 200 }, { text: "hi" });
     expect(res.status).toBe(502);
     expect(res.json).toEqual({ error: "ai_failed" });
     expect(store.saveTurn).not.toHaveBeenCalled();
@@ -63,7 +62,7 @@ describe("handleChat", () => {
   it("returns 502 and saves nothing on a refusal", async () => {
     const store = fakeStore();
     const { client } = fakeAnthropic({ stop_reason: "refusal", parsed_output: null });
-    const res = await handleChat({ store, anthropic: client, now: NOW, limit: 200 }, { text: "hi" });
+    const res = await handleChat({ store, llm: client, now: NOW, limit: 200 }, { text: "hi" });
     expect(res.status).toBe(502);
     expect(store.saveTurn).not.toHaveBeenCalled();
   });
@@ -77,7 +76,7 @@ describe("handleChat", () => {
     });
     const { client, parse } = fakeAnthropic(ok);
     const res = await handleChat(
-      { store, anthropic: client, now: NOW, limit: 200 },
+      { store, llm: client, now: NOW, limit: 200 },
       { text: " I goed to a cinema ", topic: "movies" },
     );
     expect(res.status).toBe(200);

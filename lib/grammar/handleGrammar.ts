@@ -1,4 +1,4 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type { LlmClient } from "@/lib/ai/llm";
 import { AiError } from "@/lib/ai/errors";
 import { generateGrammarTest, judgeGaps, type GrammarQuestion } from "@/lib/ai/grammar";
 import type { Level } from "@/lib/ai/schemas";
@@ -18,7 +18,7 @@ export interface GrammarStore extends UsageStore {
   completeTest(id: string, answers: unknown[], score: number): Promise<void>;
 }
 
-export type GrammarDeps = { store: GrammarStore; anthropic: Anthropic; now: Date; limit: number };
+export type GrammarDeps = { store: GrammarStore; llm: LlmClient; now: Date; limit: number };
 
 /** What the browser sees: no answers, no explanations until submit. */
 export type PublicGrammarQuestion =
@@ -65,7 +65,7 @@ export async function handleGrammar(deps: GrammarDeps, body: unknown): Promise<H
       .map(({ wrong, correct }) => ({ wrong, correct }));
 
     return guard(async () => {
-      const questions = await generateGrammarTest(deps.anthropic, { level, categories, examples });
+      const questions = await generateGrammarTest(deps.llm, { level, categories, examples });
       await deps.store.bumpUsage(day, GENERATION_COST);
       const testId = await deps.store.createTest(questions);
       return { status: 200, json: { testId, categories, questions: questions.map(toPublic) } };
@@ -89,7 +89,7 @@ export async function handleGrammar(deps: GrammarDeps, body: unknown): Promise<H
         .map((q, i) => ({ q, i }))
         .filter(({ i }) => verdicts[i] === "ask_ai");
       const judged = await judgeGaps(
-        deps.anthropic,
+        deps.llm,
         unclear.map(({ q, i }) => ({
           sentence: q.type === "gap" ? q.sentence : "",
           expected: q.type === "gap" ? q.answer : "",

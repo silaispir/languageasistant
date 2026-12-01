@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import type Anthropic from "@anthropic-ai/sdk";
+import { fakeLlm } from "@/lib/ai/fakeLlm";
 import { handlePlacement, type PlacementStore } from "./handlePlacement";
 import type { ChatStore } from "@/lib/chat/store";
 import type { Mcq } from "@/lib/ai/placement";
@@ -28,16 +28,15 @@ function stores(over: { chat?: Partial<ChatStore>; placement?: Partial<Placement
 }
 
 function anthropic(...responses: unknown[]) {
-  const parse = vi.fn();
-  responses.forEach((r) => parse.mockResolvedValueOnce(r));
-  return { client: { messages: { parse } } as unknown as Anthropic, parse };
+  const { llm, generateJson } = fakeLlm(...responses);
+  return { client: llm, parse: generateJson };
 }
 
 describe("handlePlacement", () => {
   it("start creates a test and hides the answers from the browser", async () => {
     const s = stores();
     const { client } = anthropic({ stop_reason: "end_turn", parsed_output: { questions: QUESTIONS } });
-    const res = await handlePlacement({ ...s, anthropic: client, now: NOW, limit: 200 }, { action: "start" });
+    const res = await handlePlacement({ ...s, llm: client, now: NOW, limit: 200 }, { action: "start" });
     expect(res.status).toBe(200);
     const json = res.json as { testId: string; questions: Record<string, unknown>[] };
     expect(json.testId).toBe("t1");
@@ -49,7 +48,7 @@ describe("handlePlacement", () => {
   it("start returns 429 at the daily limit without calling Claude", async () => {
     const s = stores({ chat: { getUsage: vi.fn().mockResolvedValue(200) } });
     const { client, parse } = anthropic();
-    const res = await handlePlacement({ ...s, anthropic: client, now: NOW, limit: 200 }, { action: "start" });
+    const res = await handlePlacement({ ...s, llm: client, now: NOW, limit: 200 }, { action: "start" });
     expect(res).toEqual({ status: 429, json: { error: "daily_limit" } });
     expect(parse).not.toHaveBeenCalled();
   });
@@ -57,7 +56,7 @@ describe("handlePlacement", () => {
   it("start charges the generation cost to today's usage", async () => {
     const s = stores();
     const { client } = anthropic({ stop_reason: "end_turn", parsed_output: { questions: QUESTIONS } });
-    await handlePlacement({ ...s, anthropic: client, now: NOW, limit: 200 }, { action: "start" });
+    await handlePlacement({ ...s, llm: client, now: NOW, limit: 200 }, { action: "start" });
     expect(s.chatStore.bumpUsage).toHaveBeenCalledWith("2026-12-02", 3);
   });
 
@@ -65,7 +64,7 @@ describe("handlePlacement", () => {
     const s = stores();
     const { client } = anthropic({ stop_reason: "end_turn", parsed_output: { level: "B1", summary_tr: "x" } });
     await handlePlacement(
-      { ...s, anthropic: client, now: NOW, limit: 200 },
+      { ...s, llm: client, now: NOW, limit: 200 },
       { action: "finish", testId: "t1", answers: [] },
     );
     expect(s.chatStore.bumpUsage).toHaveBeenCalledWith("2026-12-02", 1);
@@ -78,7 +77,7 @@ describe("handlePlacement", () => {
       parsed_output: { reply: "Nice!", corrections: [] },
     });
     const res = await handlePlacement(
-      { ...s, anthropic: client, now: NOW, limit: 200 },
+      { ...s, llm: client, now: NOW, limit: 200 },
       { action: "chat", testId: "t1", text: "I like cats" },
     );
     expect(res.status).toBe(200);
@@ -90,7 +89,7 @@ describe("handlePlacement", () => {
     const s = stores({ chat: { getUsage: vi.fn().mockResolvedValue(200) } });
     const { client, parse } = anthropic();
     const res = await handlePlacement(
-      { ...s, anthropic: client, now: NOW, limit: 200 },
+      { ...s, llm: client, now: NOW, limit: 200 },
       { action: "chat", testId: "t1", text: "hi" },
     );
     expect(res.status).toBe(429);
@@ -105,7 +104,7 @@ describe("handlePlacement", () => {
     });
     const answers = [2, 2, 0, 2, null, 1, 2];
     const res = await handlePlacement(
-      { ...s, anthropic: client, now: NOW, limit: 200 },
+      { ...s, llm: client, now: NOW, limit: 200 },
       { action: "finish", testId: "t1", answers },
     );
     expect(res).toEqual({ status: 200, json: { level: "B2", summary_tr: "Harika gidiyorsun." } });
@@ -117,7 +116,7 @@ describe("handlePlacement", () => {
     const s = stores({ placement: { getTest: vi.fn().mockResolvedValue(null) } });
     const { client } = anthropic();
     const res = await handlePlacement(
-      { ...s, anthropic: client, now: NOW, limit: 200 },
+      { ...s, llm: client, now: NOW, limit: 200 },
       { action: "finish", testId: "nope", answers: [] },
     );
     expect(res.status).toBe(404);
@@ -126,7 +125,7 @@ describe("handlePlacement", () => {
   it("returns 502 when Claude fails during start", async () => {
     const s = stores();
     const { client } = anthropic({ stop_reason: "refusal", parsed_output: null });
-    const res = await handlePlacement({ ...s, anthropic: client, now: NOW, limit: 200 }, { action: "start" });
+    const res = await handlePlacement({ ...s, llm: client, now: NOW, limit: 200 }, { action: "start" });
     expect(res.status).toBe(502);
     expect(s.placementStore.createTest).not.toHaveBeenCalled();
   });

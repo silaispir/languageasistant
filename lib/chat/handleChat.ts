@@ -1,11 +1,11 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type { LlmClient } from "@/lib/ai/llm";
 import { chatTurn } from "@/lib/ai/chat";
 import { AiError } from "@/lib/ai/errors";
 import { istanbulDay, isOverLimit } from "@/lib/usage/limit";
 import type { ChatStore } from "./store";
 import { validateMessage } from "./validate";
 
-export type ChatDeps = { store: ChatStore; anthropic: Anthropic; now: Date; limit: number };
+export type ChatDeps = { store: ChatStore; llm: LlmClient; now: Date; limit: number };
 export type HandlerResult = { status: number; json: unknown };
 
 export const HISTORY_LIMIT = 20;
@@ -27,7 +27,7 @@ export async function handleChat(deps: ChatDeps, body: unknown): Promise<Handler
 
   let turn;
   try {
-    turn = await chatTurn(deps.anthropic, {
+    turn = await chatTurn(deps.llm, {
       history: [...recent, { role: "user", content: valid.text }],
       level,
       topic: typeof topic === "string" && topic.trim() ? topic.trim().slice(0, 60) : undefined,

@@ -2,7 +2,11 @@ export type AiErrorKind = "refusal" | "parse" | "api";
 
 export class AiError extends Error {
   readonly kind: AiErrorKind;
-  constructor(kind: AiErrorKind, message: string, options?: { cause?: unknown }) {
+  constructor(
+    kind: AiErrorKind,
+    message: string,
+    options?: { cause?: unknown },
+  ) {
     super(message, options);
     this.name = "AiError";
     this.kind = kind;
@@ -22,7 +26,9 @@ export async function runParsed<T>(
   } catch (e) {
     throw new AiError("api", "Claude request failed", { cause: e });
   }
-  if (res.stop_reason === "refusal") throw new AiError("refusal", "Claude declined the request");
-  if (res.parsed_output == null) throw new AiError("parse", "Claude returned no parsable output");
+  if (res.stop_reason === "refusal")
+    throw new AiError("refusal", "Claude declined the request");
+  if (res.parsed_output == null)
+    throw new AiError("parse", "Claude returned no parsable output");
   return res.parsed_output;
 }
