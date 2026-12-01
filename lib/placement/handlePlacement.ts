@@ -1,4 +1,4 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type { LlmClient } from "@/lib/ai/llm";
 import { chatTurn } from "@/lib/ai/chat";
 import { AiError } from "@/lib/ai/errors";
 import { evaluatePlacement, generatePlacementQuestions, type Mcq } from "@/lib/ai/placement";
@@ -18,7 +18,7 @@ export interface PlacementStore {
 export type PlacementDeps = {
   chatStore: ChatStore;
   placementStore: PlacementStore;
-  anthropic: Anthropic;
+  llm: LlmClient;
   now: Date;
   limit: number;
 };
@@ -49,7 +49,7 @@ export async function handlePlacement(deps: PlacementDeps, body: unknown): Promi
       return { status: 429, json: { error: "daily_limit" } };
     }
     return guard(async () => {
-      const questions = await generatePlacementQuestions(deps.anthropic);
+      const questions = await generatePlacementQuestions(deps.llm);
       await deps.chatStore.bumpUsage(day, GENERATION_COST);
       const testId = await deps.placementStore.createTest(questions);
       const publicQuestions: PublicMcq[] = questions.map((q) => ({
@@ -73,7 +73,7 @@ export async function handlePlacement(deps: PlacementDeps, body: unknown): Promi
     }
     return guard(async () => {
       const recent = await deps.chatStore.getRecent("placement", 19, test.createdAt);
-      const turn = await chatTurn(deps.anthropic, {
+      const turn = await chatTurn(deps.llm, {
         history: [...recent, { role: "user", content: valid.text }],
         level: null,
       });
@@ -96,7 +96,7 @@ export async function handlePlacement(deps: PlacementDeps, body: unknown): Promi
     });
     return guard(async () => {
       const transcript = await deps.chatStore.getRecent("placement", 40, test.createdAt);
-      const result = await evaluatePlacement(deps.anthropic, {
+      const result = await evaluatePlacement(deps.llm, {
         transcript,
         mcq: test.questions.map((question, i) => ({ question, chosen: answers[i] })),
       });

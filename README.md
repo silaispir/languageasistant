@@ -7,19 +7,24 @@ Mochi adında pixel bir kediyle yazarak İngilizce sohbet pratiği. Mochi seviye
 - **Gramer testi:** Son 14 günde en sık yaptığın hata türlerinden 8 soru.
 - **İlerleme:** Seviye, seri, en sık hatalar, son test puanları.
 
-Teknik: Next.js 16 (Vercel), Supabase (Google girişi + Postgres), Claude Haiku 5.5.
+Teknik: Next.js 16 (Vercel), Supabase (Google girişi + Postgres), yapay zekâ olarak Gemini (ücretsiz) ya da Claude Haiku 5.5 (ücretli).
 
 ---
 
 ## Kurulum (bir kerelik)
 
-Üç hesaba ihtiyacın var: **Anthropic**, **Supabase**, **Vercel**. Hepsinin ücretsiz başlangıç seçeneği var; Claude kullanımı mesaj başına çok küçük bir ücret.
+İhtiyacın olanlar: **Google AI Studio** (ücretsiz Gemini anahtarı), **Supabase**, **Vercel**. Hepsi ücretsiz başlar. İstersen Gemini yerine ücretli **Claude** da kullanabilirsin.
 
-### 1. Claude API anahtarı
+### 1. Yapay zekâ anahtarı
 
-1. <https://console.anthropic.com> → giriş yap → **API Keys** → **Create Key**.
-2. Anahtarı bir yere not et (bir daha gösterilmez). Faturalama sayfasından küçük bir kredi yükle.
-3. İstersen **Limits** kısmından aylık harcama sınırı koy (ör. 5 $).
+**Ücretsiz (önerilen): Gemini**
+1. <https://aistudio.google.com/apikey> → Google hesabınla gir → **Create API key**.
+2. Anahtarı `GEMINI_API_KEY` olarak kullan. Kart gerekmez; ücretsiz kotada günlük istek sınırı vardır ve gönderilen mesajlar Google'ın modellerini geliştirmek için kullanılabilir.
+3. Model varsayılan olarak `gemini-3.5-flash-lite`; değiştirmek için `GEMINI_MODEL`.
+
+**Ücretli alternatif: Claude**
+1. <https://console.anthropic.com> → **API Keys** → **Create Key**, faturalamadan küçük bir kredi yükle.
+2. Anahtarı `ANTHROPIC_API_KEY` olarak kullan ve `GEMINI_API_KEY`'i boş bırak (ya da `AI_PROVIDER=claude`).
 
 ### 2. Supabase projesi
 
@@ -41,7 +46,7 @@ Teknik: Next.js 16 (Vercel), Supabase (Google girişi + Postgres), Claude Haiku 
 `.env.example` dosyasını `.env.local` adıyla kopyala ve doldur:
 
 ```
-ANTHROPIC_API_KEY=sk-ant-...
+GEMINI_API_KEY=...
 NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
 ALLOWED_EMAILS=senin@gmail.com
@@ -63,7 +68,7 @@ npm run dev
 ### 5. Vercel'e yayınlama
 
 1. <https://vercel.com> → **Add New → Project** → GitHub'daki `languageasistant` reposunu seç.
-2. **Environment Variables** kısmına 4. adımdaki beş değişkeni gir → **Deploy**.
+2. **Environment Variables** kısmına 4. adımdaki değişkenleri gir → **Deploy**.
 3. Yayın adresini (ör. `https://mochi-english.vercel.app`) Supabase'te **Authentication → URL Configuration**'a ekle:
    - **Site URL:** yayın adresi
    - **Redirect URLs:** `https://<yayın-adresi>/auth/callback`

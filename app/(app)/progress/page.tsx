@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { PixelLoading } from "@/components/pixel/PixelLoading";
 import { ProgressView, type ProgressData } from "@/components/progress/ProgressView";
 import { getAllowedUser } from "@/lib/auth/session";
@@ -17,6 +18,8 @@ export default function ProgressPage() {
 }
 
 async function ProgressLoader() {
+  // Per-user data: always render at request time (Supabase reads the clock).
+  await connection();
   const auth = await getAllowedUser();
   if (!auth) redirect("/login");
   const { supabase, userId } = auth;

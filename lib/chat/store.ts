@@ -1,4 +1,4 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type { LlmMessage } from "@/lib/ai/llm";
 import type { ServerSupabase } from "@/lib/supabase/server";
 import { LEVELS, type Correction, type Level } from "@/lib/ai/schemas";
 
@@ -23,7 +23,7 @@ export interface UsageStore {
 export interface ChatStore extends UsageStore {
   getLevel(): Promise<Level | null>;
   /** Most recent messages of `kind`, oldest first; only those created at/after `since` when given. */
-  getRecent(kind: MessageKind, limit: number, since?: string): Promise<Anthropic.MessageParam[]>;
+  getRecent(kind: MessageKind, limit: number, since?: string): Promise<LlmMessage[]>;
   /** One transaction: both messages, mistakes (chat only), +1 usage, practice day. */
   saveTurn(turn: SavedTurn): Promise<void>;
 }

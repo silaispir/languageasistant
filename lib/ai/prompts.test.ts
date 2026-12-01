@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type Anthropic from "@anthropic-ai/sdk";
+import type { LlmMessage } from "./llm";
 import { buildChatSystemPrompt, trimHistory } from "./prompts";
 import { CATEGORIES } from "./schemas";
 
@@ -13,7 +13,9 @@ describe("buildChatSystemPrompt", () => {
   });
 
   it("tells Mochi to use simple English when the level is unknown", () => {
-    expect(buildChatSystemPrompt(null)).toMatch(/level is unknown.*simple English/i);
+    expect(buildChatSystemPrompt(null)).toMatch(
+      /level is unknown.*simple English/i,
+    );
   });
 
   it("says Turkish input is not a mistake and gets a gentle English suggestion", () => {
@@ -28,7 +30,7 @@ describe("buildChatSystemPrompt", () => {
 });
 
 describe("trimHistory", () => {
-  const msg = (i: number): Anthropic.MessageParam => ({
+  const msg = (i: number): LlmMessage => ({
     role: i % 2 === 0 ? "user" : "assistant",
     content: `m${i}`,
   });

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { ChatView } from "@/components/chat/ChatView";
 import type { UiMessage } from "@/components/chat/types";
 import { PixelLoading } from "@/components/pixel/PixelLoading";
@@ -16,6 +17,8 @@ export default function ChatPage() {
 }
 
 async function ChatLoader() {
+  // Per-user data: always render at request time (Supabase reads the clock).
+  await connection();
   const auth = await getAllowedUser();
   if (!auth) redirect("/login");
 

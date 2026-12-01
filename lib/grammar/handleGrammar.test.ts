@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import type Anthropic from "@anthropic-ai/sdk";
+import { fakeLlm } from "@/lib/ai/fakeLlm";
 import { handleGrammar, type GrammarStore } from "./handleGrammar";
 import type { GrammarQuestion } from "@/lib/ai/grammar";
 
@@ -34,9 +34,8 @@ function store(over: Partial<GrammarStore> = {}): GrammarStore {
 }
 
 function anthropic(...responses: unknown[]) {
-  const parse = vi.fn();
-  responses.forEach((r) => parse.mockResolvedValueOnce(r));
-  return { client: { messages: { parse } } as unknown as Anthropic, parse };
+  const { llm, generateJson } = fakeLlm(...responses);
+  return { client: llm, parse: generateJson };
 }
 
 const rawOf = (q: GrammarQuestion) =>
@@ -51,7 +50,7 @@ describe("handleGrammar create", () => {
       stop_reason: "end_turn",
       parsed_output: { questions: QUESTIONS.map(rawOf) },
     });
-    const res = await handleGrammar({ store: s, anthropic: client, now: NOW, limit: 200 }, { action: "create" });
+    const res = await handleGrammar({ store: s, llm: client, now: NOW, limit: 200 }, { action: "create" });
     expect(res.status).toBe(200);
     const json = res.json as { testId: string; categories: string[]; questions: Record<string, unknown>[] };
     expect(json.testId).toBe("g1");
@@ -67,7 +66,7 @@ describe("handleGrammar create", () => {
   it("returns 429 at the daily limit without calling Claude", async () => {
     const s = store({ getUsage: vi.fn().mockResolvedValue(200) });
     const { client, parse } = anthropic();
-    const res = await handleGrammar({ store: s, anthropic: client, now: NOW, limit: 200 }, { action: "create" });
+    const res = await handleGrammar({ store: s, llm: client, now: NOW, limit: 200 }, { action: "create" });
     expect(res).toEqual({ status: 429, json: { error: "daily_limit" } });
     expect(parse).not.toHaveBeenCalled();
   });
@@ -75,14 +74,14 @@ describe("handleGrammar create", () => {
   it("charges the generation cost on create", async () => {
     const s = store();
     const { client } = anthropic({ stop_reason: "end_turn", parsed_output: { questions: QUESTIONS.map(rawOf) } });
-    await handleGrammar({ store: s, anthropic: client, now: NOW, limit: 200 }, { action: "create" });
+    await handleGrammar({ store: s, llm: client, now: NOW, limit: 200 }, { action: "create" });
     expect(s.bumpUsage).toHaveBeenCalledWith("2026-12-02", 3);
   });
 
   it("asks for a placement test first when there is no level", async () => {
     const s = store({ getLevel: vi.fn().mockResolvedValue(null) });
     const { client } = anthropic();
-    const res = await handleGrammar({ store: s, anthropic: client, now: NOW, limit: 200 }, { action: "create" });
+    const res = await handleGrammar({ store: s, llm: client, now: NOW, limit: 200 }, { action: "create" });
     expect(res).toEqual({ status: 409, json: { error: "no_level" } });
   });
 });
@@ -92,7 +91,7 @@ describe("handleGrammar submit", () => {
     const s = store();
     const { client, parse } = anthropic({ stop_reason: "end_turn", parsed_output: { verdicts: [true] } });
     const answers = [0, "WENT.", "has stayed", "", 1, 1, 1, 0];
-    const res = await handleGrammar({ store: s, anthropic: client, now: NOW, limit: 200 }, { action: "submit", testId: "g1", answers });
+    const res = await handleGrammar({ store: s, llm: client, now: NOW, limit: 200 }, { action: "submit", testId: "g1", answers });
 
     expect(parse).toHaveBeenCalledTimes(1);
     expect(parse.mock.calls[0][0].messages[0].content).toContain("has stayed");
@@ -111,7 +110,7 @@ describe("handleGrammar submit", () => {
     const s = store();
     const { client } = anthropic();
     const answers = [0, "went", "has been", "are", 1, 1, 1, 0];
-    const res = await handleGrammar({ store: s, anthropic: client, now: NOW, limit: 200 }, { action: "submit", testId: "g1", answers });
+    const res = await handleGrammar({ store: s, llm: client, now: NOW, limit: 200 }, { action: "submit", testId: "g1", answers });
     expect(res.json).toMatchObject({ score: 7, suggestRetest: true });
     expect(s.bumpUsage).not.toHaveBeenCalled();
   });
@@ -119,7 +118,7 @@ describe("handleGrammar submit", () => {
   it("returns 404 for an unknown test", async () => {
     const s = store({ getTest: vi.fn().mockResolvedValue(null) });
     const { client } = anthropic();
-    const res = await handleGrammar({ store: s, anthropic: client, now: NOW, limit: 200 }, { action: "submit", testId: "x", answers: [] });
+    const res = await handleGrammar({ store: s, llm: client, now: NOW, limit: 200 }, { action: "submit", testId: "x", answers: [] });
     expect(res.status).toBe(404);
   });
 
@@ -127,7 +126,7 @@ describe("handleGrammar submit", () => {
     const s = store();
     const { client } = anthropic({ stop_reason: "refusal", parsed_output: null });
     const answers = [0, "goed", "", "", 1, 1, 1, 1];
-    const res = await handleGrammar({ store: s, anthropic: client, now: NOW, limit: 200 }, { action: "submit", testId: "g1", answers });
+    const res = await handleGrammar({ store: s, llm: client, now: NOW, limit: 200 }, { action: "submit", testId: "g1", answers });
     expect(res.status).toBe(502);
     expect(s.completeTest).not.toHaveBeenCalled();
   });

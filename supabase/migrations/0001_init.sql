@@ -64,6 +64,14 @@ begin
   end loop;
 end $$;
 
+-- Explicit API access for signed-in users (RLS above still limits them to their own rows).
+-- Needed when the project was created without "Grant API access to new tables automatically".
+grant usage on schema public to authenticated;
+grant select, insert, update, delete
+  on public.profiles, public.messages, public.mistakes, public.tests, public.usage_daily, public.practice_days
+  to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 -- Atomic daily quota bump. Runs as the caller, so RLS still applies.
 create or replace function public.bump_usage(p_day date, p_amount int default 1)
 returns int
