@@ -79,11 +79,13 @@ npm run dev
 
 ## Uygulama gibi açmak
 
-**Bilgisayarda (Lunadoku gibi):** masaüstünde yeni kısayol oluştur, hedef olarak:
+**Bilgisayarda:** pixel Mochi ikonlu, telefon boyutunda bir pencere olarak açılan masaüstü + Başlat menüsü kısayolu:
 
+```powershell
+powershell -ExecutionPolicy Bypass -File desktop\install-shortcut.ps1 -Url https://<yayın-adresi>
 ```
-"C:\Program Files\Google\Chrome\Application\chrome.exe" --app=https://<yayın-adresi> --window-size=430,860
-```
+
+Chrome yoksa Edge kullanılır. İkon `desktop/mochi.ico` (`npm run icons` ile yeniden üretilir).
 
 **Telefonda:** yayın adresini Chrome/Safari'de aç → **Ana ekrana ekle**. Mochi ikonuyla uygulama gibi açılır.
 

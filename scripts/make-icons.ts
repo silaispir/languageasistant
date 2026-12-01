@@ -57,8 +57,42 @@ function renderIcon(size: number, pad: number): Buffer {
   ]);
 }
 
+/** Windows .ico holding PNG frames (Vista+ format). */
+function renderIco(frames: { size: number; pad: number }[]): Buffer {
+  const pngs = frames.map(({ size, pad }) => renderIcon(size, pad));
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // reserved
+  header.writeUInt16LE(1, 2); // type: icon
+  header.writeUInt16LE(pngs.length, 4);
+  let offset = 6 + 16 * pngs.length;
+  const entries = pngs.map((png, i) => {
+    const e = Buffer.alloc(16);
+    const s = frames[i].size;
+    e[0] = s >= 256 ? 0 : s; // width (0 means 256)
+    e[1] = s >= 256 ? 0 : s; // height
+    e.writeUInt16LE(1, 4); // color planes
+    e.writeUInt16LE(32, 6); // bits per pixel
+    e.writeUInt32LE(png.length, 8);
+    e.writeUInt32LE(offset, 12);
+    offset += png.length;
+    return e;
+  });
+  return Buffer.concat([header, ...entries, ...pngs]);
+}
+
 mkdirSync("public/icons", { recursive: true });
 writeFileSync("public/icons/icon-192.png", renderIcon(192, 4)); // 24 cells → 8px per pixel
 writeFileSync("public/icons/icon-512.png", renderIcon(512, 8)); // 32 cells → 16px per pixel
 writeFileSync("app/icon.png", renderIcon(64, 0));
+// Desktop shortcut icon: sizes are multiples of 16 so every sprite pixel stays crisp.
+writeFileSync(
+  "desktop/mochi.ico",
+  renderIco([
+    { size: 16, pad: 0 },
+    { size: 32, pad: 0 },
+    { size: 48, pad: 0 },
+    { size: 64, pad: 0 },
+    { size: 256, pad: 0 },
+  ]),
+);
 console.log("icons written");
