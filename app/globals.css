@@ -70,7 +70,6 @@ button, input, textarea { font: inherit; color: inherit; }
   box-shadow: 3px 3px 0 var(--ink);
   padding: 10px 12px;
   cursor: pointer;
-  text-transform: uppercase;
 }
 .px-button:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: none; }
 .px-button:disabled { background: #d9c7d1; cursor: not-allowed; }
