@@ -12,7 +12,7 @@ type Props = {
 export function QuestionCard({ question, number, chosen, onChoose }: Props) {
   const locked = chosen !== null;
   return (
-    <div className="px-bubble-bot" style={{ alignSelf: "stretch", display: "grid", gap: 8 }} data-testid="question-card">
+    <div className="px-bubble-bot anim-pop" style={{ alignSelf: "stretch", display: "grid", gap: 8 }} data-testid="question-card">
       <div className="px-title" style={{ fontSize: 9 }}>
         Soru {number}
       </div>
@@ -25,6 +25,7 @@ export function QuestionCard({ question, number, chosen, onChoose }: Props) {
             disabled={locked}
             onClick={() => onChoose(i)}
             aria-pressed={chosen === i}
+            className={chosen === i ? "anim-pop" : undefined}
             style={{
               fontFamily: "var(--font-text)",
               fontSize: 19,

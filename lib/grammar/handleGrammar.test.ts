@@ -132,3 +132,31 @@ describe("handleGrammar submit", () => {
     expect(s.completeTest).not.toHaveBeenCalled();
   });
 });
+
+describe("handleGrammar check", () => {
+  const deps = (s: GrammarStore, client: ReturnType<typeof anthropic>["client"]) => ({ store: s, llm: client, now: NOW, limit: 200 });
+
+  it("grades one multiple-choice answer right away, without Claude", async () => {
+    const { client, parse } = anthropic();
+    const right = await handleGrammar(deps(store(), client), { action: "check", testId: "g1", index: 0, answer: 0 });
+    expect(right).toEqual({ status: 200, json: { correct: true, expected: "a", explanation_tr: "ünsüz → a" } });
+    const wrong = await handleGrammar(deps(store(), client), { action: "check", testId: "g1", index: 4, answer: 0 });
+    expect(wrong.json).toMatchObject({ correct: false, expected: "b" });
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  it("asks Claude only for an unclear gap answer and charges for it", async () => {
+    const s = store();
+    const { client, parse } = anthropic({ stop_reason: "end_turn", parsed_output: { verdicts: [true] } });
+    const res = await handleGrammar(deps(s, client), { action: "check", testId: "g1", index: 2, answer: "has stayed" });
+    expect(res.json).toMatchObject({ correct: true, expected: "has been" });
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(s.bumpUsage).toHaveBeenCalledWith("2026-12-02", 1);
+  });
+
+  it("rejects a bad index", async () => {
+    const { client } = anthropic();
+    const res = await handleGrammar(deps(store(), client), { action: "check", testId: "g1", index: 99, answer: 0 });
+    expect(res.status).toBe(400);
+  });
+});

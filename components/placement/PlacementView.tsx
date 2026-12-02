@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MessageBubble } from "@/components/chat/MessageBubble";
 import type { UiMessage } from "@/components/chat/types";
+import { Sparkles } from "@/components/fx/Sparkles";
 import { Mochi } from "@/components/mochi/Mochi";
 import type { MochiMood } from "@/components/mochi/sprites";
 import { AppHeader } from "@/components/nav/AppHeader";
@@ -162,11 +163,16 @@ export function PlacementView() {
       <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
         <AppHeader mood="happy" level={result.level} />
         <div style={{ flex: 1, display: "grid", placeItems: "center", padding: 20 }}>
-          <div className="px-panel" style={{ padding: 24, display: "grid", gap: 16, justifyItems: "center", textAlign: "center" }}>
-            <Mochi mood="happy" scale={7} />
+          <div className="px-panel anim-pop" style={{ padding: 24, display: "grid", gap: 16, justifyItems: "center", textAlign: "center" }}>
+            <Sparkles count={14} distance={110} />
+            <div className="anim-jump">
+              <Mochi mood="happy" scale={7} />
+            </div>
             <div className="px-title">Seviyen</div>
             <div
+              className="anim-pop"
               style={{
+                animationDelay: "300ms",
                 fontFamily: "var(--font-pixel)",
                 fontSize: 32,
                 background: "var(--head)",
@@ -195,7 +201,12 @@ export function PlacementView() {
       <div style={{ padding: "8px 10px" }}>
         <div style={{ height: 12, border: "3px solid var(--ink)", background: "#fff" }}>
           <div
-            style={{ height: "100%", width: `${(progress / (plan.length - 1)) * 100}%`, background: "var(--accent)" }}
+            style={{
+              height: "100%",
+              width: `${(progress / (plan.length - 1)) * 100}%`,
+              background: "var(--accent)",
+              transition: "width 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2)",
+            }}
           />
         </div>
       </div>

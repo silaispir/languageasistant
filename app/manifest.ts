@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Mochi English",
     short_name: "Mochi",
     description: "Mochi ile İngilizce sohbet pratiği",
-    start_url: "/chat",
+    start_url: "/",
     display: "standalone",
     background_color: "#ffe9f2",
     theme_color: "#ffb3d1",
