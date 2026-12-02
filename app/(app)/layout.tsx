@@ -11,7 +11,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         flexDirection: "column",
         borderLeft: "4px solid var(--ink)",
         borderRight: "4px solid var(--ink)",
-        background: "var(--bg)",
+        background: "rgba(255, 233, 242, 0.86)",
       }}
     >
       <main style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>{children}</main>

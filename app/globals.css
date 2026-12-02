@@ -24,10 +24,10 @@
 
 * { box-sizing: border-box; }
 
+html { background: var(--bg); }
 html, body {
   margin: 0;
   min-height: 100%;
-  background: var(--bg);
   color: var(--ink);
   font-family: var(--font-text);
   font-size: 20px;
@@ -128,6 +128,32 @@ button, input, textarea { font: inherit; color: inherit; }
   0%, 100% { transform: rotate(-4deg) scale(1); }
   50% { transform: rotate(4deg) scale(1.12); }
 }
+@keyframes card-in {
+  0% { opacity: 0; transform: translateX(-60px) rotate(-6deg); }
+  70% { opacity: 1; transform: translateX(6px) rotate(1deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes card-in-right {
+  0% { opacity: 0; transform: translateX(60px) rotate(6deg); }
+  70% { opacity: 1; transform: translateX(-6px) rotate(-1deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes icon-hop {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  30% { transform: translateY(-6px) rotate(-10deg); }
+  60% { transform: translateY(0) rotate(8deg); }
+}
+@keyframes drift-up {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  10% { opacity: var(--o, 0.5); }
+  50% { transform: translate(var(--sway, 20px), -55vh) rotate(180deg); }
+  90% { opacity: var(--o, 0.5); }
+  100% { transform: translate(0, -110vh) rotate(360deg); opacity: 0; }
+}
+@keyframes dots-pan {
+  from { background-position: 0 0, 14px 14px; }
+  to { background-position: 56px 56px, 70px 70px; }
+}
 @keyframes wiggle {
   0%, 100% { transform: rotate(0); }
   25% { transform: rotate(-3deg); }
@@ -156,10 +182,15 @@ button, input, textarea { font: inherit; color: inherit; }
   background: #fff;
   border: 4px solid var(--ink);
   box-shadow: 5px 5px 0 var(--ink);
-  transition: transform 0.12s, box-shadow 0.12s;
+  /* Entrance lives on this element, so hover must never set `animation` here
+     (that restarted the entrance and made cards vanish). Hover moves the inner part. */
+  animation: card-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+  transition: box-shadow 0.15s, background 0.15s;
 }
-.menu-card:hover { animation: wiggle 0.4s ease-in-out; }
-.menu-card:active { transform: translate(5px, 5px); box-shadow: none; }
+.menu-card:nth-child(even) { animation-name: card-in-right; }
+.menu-card:hover { box-shadow: 8px 8px 0 var(--ink); background: #fffafc; }
+.menu-card:hover .icon { animation: icon-hop 0.6s ease-in-out infinite; }
+.menu-card:active { box-shadow: 1px 1px 0 var(--ink); }
 .menu-card .icon {
   font-size: 30px;
   width: 52px;
@@ -187,6 +218,28 @@ button, input, textarea { font: inherit; color: inherit; }
   top: 0;
   font-size: 18px;
   animation: burst 0.9s ease-out both;
+}
+
+/* Animated background: drifting dots + floating hearts/stars behind everything */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(#ffc9de 2px, transparent 2.5px),
+    radial-gradient(#f3d9ff 2px, transparent 2.5px);
+  background-size: 28px 28px, 28px 28px;
+  animation: dots-pan 6s linear infinite;
+}
+.backdrop span {
+  position: absolute;
+  bottom: -40px;
+  color: var(--accent);
+  animation: drift-up var(--t, 14s) linear infinite;
+  animation-delay: var(--d, 0s);
 }
 
 @media (prefers-reduced-motion: reduce) {
