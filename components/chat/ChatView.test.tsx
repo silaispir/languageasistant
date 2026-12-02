@@ -18,6 +18,17 @@ async function send(text: string) {
 beforeEach(() => vi.unstubAllGlobals());
 
 describe("<ChatView>", () => {
+  it("celebrates a mistake-free message, but not old history", async () => {
+    mockFetch(200, { reply: "Great! Tell me more.", corrections: [] });
+    render(
+      <ChatView initialMessages={[{ role: "assistant", content: "old reply", corrections: [] }]} level="A2" />,
+    );
+    expect(screen.queryByText(/hatasız/i)).not.toBeInTheDocument();
+    await send("I went to the park");
+    expect(await screen.findByText("Great! Tell me more.")).toBeInTheDocument();
+    expect(screen.getAllByText(/hatasız/i)).toHaveLength(1);
+  });
+
   it("shows corrections under the assistant reply", async () => {
     mockFetch(200, {
       reply: "Fun! What did you watch?",

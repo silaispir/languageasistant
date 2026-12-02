@@ -17,6 +17,7 @@ export function TopicChips({ value, onChange }: Props) {
             key={t.id}
             type="button"
             aria-pressed={active}
+            className="chip"
             onClick={() => onChange(active ? null : t.id)}
             style={{
               flexShrink: 0,

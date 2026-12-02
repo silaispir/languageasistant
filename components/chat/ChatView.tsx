@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { MochiMood } from "@/components/mochi/sprites";
+import { TypingDots } from "@/components/fx/TypingDots";
 import { AppHeader } from "@/components/nav/AppHeader";
 import { PixelButton } from "@/components/pixel/PixelButton";
 import type { ChatTurn, Level } from "@/lib/ai/schemas";
@@ -59,7 +60,7 @@ export function ChatView({ initialMessages, level }: Props) {
       }
       if (!res.ok) throw new Error(String(res.status));
       const turn = (await res.json()) as ChatTurn;
-      setMessages((m) => [...m, { role: "assistant", content: turn.reply, corrections: turn.corrections }]);
+      setMessages((m) => [...m, { role: "assistant", content: turn.reply, corrections: turn.corrections, fresh: true }]);
       if (voice) speak(turn.reply);
       setPending(null);
       setStatus("idle");
@@ -111,7 +112,7 @@ export function ChatView({ initialMessages, level }: Props) {
         style={{ flex: 1, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 10 }}
       >
         {messages.length === 0 && (
-          <div className="px-bubble-bot" style={{ alignSelf: "flex-start" }}>
+          <div className="px-bubble-bot msg" style={{ alignSelf: "flex-start" }}>
             Hi! I&apos;m Mochi 🐾 How was your day?
           </div>
         )}
@@ -120,7 +121,7 @@ export function ChatView({ initialMessages, level }: Props) {
         ))}
         {status === "sending" && (
           <div className="px-bubble-bot" style={{ alignSelf: "flex-start" }}>
-            ...
+            <TypingDots />
           </div>
         )}
         {status === "failed" && pending && (

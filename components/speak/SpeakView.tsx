@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageBubble } from "@/components/chat/MessageBubble";
 import { TopicChips } from "@/components/chat/TopicChips";
 import type { UiMessage } from "@/components/chat/types";
+import { Equalizer } from "@/components/fx/Equalizer";
+import { TypingDots } from "@/components/fx/TypingDots";
 import { Mochi } from "@/components/mochi/Mochi";
 import type { MochiMood } from "@/components/mochi/sprites";
 import { AppHeader } from "@/components/nav/AppHeader";
@@ -49,7 +51,7 @@ export function SpeakView({ level }: { level: Level | null }) {
         }
         if (!res.ok) throw new Error(String(res.status));
         const turn = (await res.json()) as ChatTurn;
-        setMessages((m) => [...m, { role: "assistant", content: turn.reply, corrections: turn.corrections }]);
+        setMessages((m) => [...m, { role: "assistant", content: turn.reply, corrections: turn.corrections, fresh: true }]);
         say(turn.reply);
       } catch {
         setStatus("failed");
@@ -70,13 +72,23 @@ export function SpeakView({ level }: { level: Level | null }) {
       <TopicChips value={topic} onChange={setTopic} />
       <div style={{ flex: 1, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "grid", justifyItems: "center", gap: 6, padding: "6px 0" }}>
-          <Mochi mood={mood} scale={6} />
-          <div className="px-title" style={{ fontSize: 10 }}>
-            Konuşma pratiği
+          <div className={status === "speaking" || mic.listening ? "anim-bounce" : "anim-float"}>
+            <Mochi mood={mood} scale={6} />
+          </div>
+          <div style={{ height: 28, display: "grid", placeItems: "center" }}>
+            {status === "speaking" ? (
+              <Equalizer />
+            ) : mic.listening ? (
+              <span className="fade-in">👂 dinliyorum</span>
+            ) : (
+              <span className="px-title" style={{ fontSize: 10 }}>
+                Konuşma pratiği
+              </span>
+            )}
           </div>
         </div>
         {messages.length === 0 && (
-          <div className="px-bubble-bot" style={{ alignSelf: "flex-start", display: "grid", gap: 6 }}>
+          <div className="px-bubble-bot msg" style={{ alignSelf: "flex-start", display: "grid", gap: 6 }}>
             {GREETING}
             <PixelButton secondary onClick={() => say(GREETING)}>
               🔊 Dinle
@@ -100,7 +112,7 @@ export function SpeakView({ level }: { level: Level | null }) {
         ))}
         {status === "sending" && (
           <div className="px-bubble-bot" style={{ alignSelf: "flex-start" }}>
-            ...
+            <TypingDots />
           </div>
         )}
         {status === "failed" && <div className="px-note">Mochi&apos;nin bağlantısı koptu, tekrar konuş.</div>}
@@ -112,16 +124,18 @@ export function SpeakView({ level }: { level: Level | null }) {
       <div style={{ padding: 10, borderTop: "4px solid var(--ink)", background: "var(--soft)", display: "grid", gap: 8 }}>
         {mic.supported ? (
           <>
-            <div style={{ minHeight: 22, textAlign: "center" }}>
+            <div key={mic.listening ? "on" : "off"} className="fade-in" style={{ minHeight: 22, textAlign: "center" }}>
               {mic.listening ? mic.interim || "Dinliyorum..." : "Butona bas ve İngilizce konuş"}
             </div>
-            <PixelButton
-              onClick={mic.listening ? mic.stop : mic.start}
-              disabled={busy}
-              style={{ padding: 16, fontSize: 12 }}
-            >
-              {mic.listening ? "■ Bitir" : "🎤 Konuş"}
-            </PixelButton>
+            <div className={`mic-wrap ${mic.listening ? "on" : ""}`}>
+              <PixelButton
+                onClick={mic.listening ? mic.stop : mic.start}
+                disabled={busy}
+                style={{ padding: 16, fontSize: 12 }}
+              >
+                {mic.listening ? "■ Bitir" : "🎤 Konuş"}
+              </PixelButton>
+            </div>
           </>
         ) : (
           <form
