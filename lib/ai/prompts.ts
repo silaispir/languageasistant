@@ -6,6 +6,7 @@ export const MAX_CORRECTIONS = 2;
 export function buildChatSystemPrompt(
   level: Level | null,
   topic?: string,
+  spoken = false,
 ): string {
   const levelLine = level
     ? `The learner's English level is ${level} (CEFR). Match your vocabulary, grammar and message length to ${level}.`
@@ -18,6 +19,12 @@ export function buildChatSystemPrompt(
     topic
       ? `Today's conversation topic: ${topic}.`
       : "Let the conversation flow naturally from what the learner says.",
+    ...(spoken
+      ? [
+          "Speaking practice: your reply will be read aloud by text-to-speech and the learner answers by voice.",
+          "So keep reply to 1-2 short sentences, use no emoji, symbols or lists, and ignore spelling and punctuation in the learner's message (it is a speech transcript).",
+        ]
+      : []),
     "",
     "Corrections:",
     `- Look at the learner's latest message only. Pick at most ${MAX_CORRECTIONS} of the most important mistakes; ignore tiny issues like a missing final period or capital letter.`,

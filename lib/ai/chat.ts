@@ -4,10 +4,10 @@ import { ChatTurnSchema, type ChatTurn, type Level } from "./schemas";
 
 export async function chatTurn(
   llm: LlmClient,
-  args: { history: LlmMessage[]; level: Level | null; topic?: string },
+  args: { history: LlmMessage[]; level: Level | null; topic?: string; spoken?: boolean },
 ): Promise<ChatTurn> {
   const out = await llm.generateJson({
-    system: buildChatSystemPrompt(args.level, args.topic),
+    system: buildChatSystemPrompt(args.level, args.topic, args.spoken),
     messages: trimHistory(args.history),
     schema: ChatTurnSchema,
     maxTokens: 2000,

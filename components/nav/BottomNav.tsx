@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const ITEMS = [
   { href: "/chat", label: "Sohbet" },
+  { href: "/speak", label: "Konuş" },
   { href: "/test", label: "Test" },
   { href: "/progress", label: "İlerleme" },
 ];
@@ -15,8 +16,8 @@ export function BottomNav() {
     <nav
       style={{
         display: "flex",
-        gap: 8,
-        padding: 10,
+        gap: 6,
+        padding: 8,
         borderTop: "4px solid var(--ink)",
         background: "var(--soft)",
       }}
@@ -28,7 +29,7 @@ export function BottomNav() {
             key={item.href}
             href={item.href}
             className={`px-button ${active ? "" : "secondary"}`}
-            style={{ flex: 1, textAlign: "center", textDecoration: "none" }}
+            style={{ flex: 1, textAlign: "center", textDecoration: "none", padding: "10px 4px", fontSize: 9 }}
             aria-current={active ? "page" : undefined}
           >
             {item.label}

@@ -50,9 +50,10 @@ describe("<GrammarTestView>", () => {
     expect(bodies[1]).toEqual({ action: "submit", testId: "g1", answers: [1, "goed"] });
   });
 
-  it("points to the placement test when there is no level", () => {
+  it("lets you start the grammar test without a level and offers the level test separately", () => {
     render(<GrammarTestView level={null} />);
-    expect(screen.getByRole("link", { name: /seviye testine git/i })).toHaveAttribute("href", "/placement");
+    expect(screen.getByRole("button", { name: /teste başla/i })).toBeEnabled();
+    expect(screen.getByRole("link", { name: /seviyemi belirle/i })).toHaveAttribute("href", "/placement");
   });
 
   it("explains the daily limit when creating a test at the limit", async () => {

@@ -40,11 +40,9 @@ export function GrammarTestView({ level }: { level: Level | null }) {
     const res = await post({ action: "create" });
     if (res.status !== 200) {
       setError(
-        res.status === 409
-          ? "Önce seviye testini yapalım."
-          : res.status === 429
-            ? "Bugünkü hakkın doldu. Yarın yeni bir test yapalım! ✿"
-            : "Test hazırlanamadı, tekrar dene.",
+        res.status === 429
+          ? "Bugünkü hakkın doldu. Yarın yeni bir test yapalım! ✿"
+          : "Test hazırlanamadı, tekrar dene.",
       );
       setPhase({ name: "intro" });
       return;
@@ -90,14 +88,25 @@ export function GrammarTestView({ level }: { level: Level | null }) {
           <div className="px-panel" style={{ padding: 20, display: "grid", gap: 14, justifyItems: "center", textAlign: "center" }}>
             <Mochi mood="idle" scale={6} />
             <div className="px-title">Gramer testi</div>
-            <p style={{ margin: 0 }}>8 soru. Sohbetlerde en çok zorlandığın konulardan hazırlıyorum.</p>
-            {level ? (
-              <PixelButton onClick={() => void create()}>Teste başla</PixelButton>
-            ) : (
-              <Link href="/placement" className="px-button" style={{ textDecoration: "none" }}>
-                Seviye testine git
-              </Link>
-            )}
+            <p style={{ margin: 0 }}>
+              8 soru{level ? ` (${level})` : ""}. Sohbetlerde en çok zorlandığın konulardan hazırlıyorum.
+            </p>
+            <PixelButton onClick={() => void create()}>Teste başla</PixelButton>
+          </div>
+        )}
+
+        {phase.name === "intro" && (
+          <div className="px-panel" style={{ padding: 16, display: "grid", gap: 10, justifyItems: "center", textAlign: "center" }}>
+            <div className="px-title" style={{ fontSize: 10 }}>
+              Seviye testi
+            </div>
+            <p style={{ margin: 0 }}>
+              {level ? `Şu anki seviyen: ${level}. ` : "Henüz seviyen yok. "}
+              Kısa sohbet + 7 soruyla seviyeni (A1–C1) belirliyorum.
+            </p>
+            <Link href="/placement" className="px-button secondary" style={{ textDecoration: "none" }}>
+              {level ? "Seviyemi yeniden ölç" : "Seviyemi belirle"}
+            </Link>
           </div>
         )}
 
