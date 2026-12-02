@@ -73,6 +73,35 @@ export async function handleGrammar(deps: GrammarDeps, body: unknown): Promise<H
     });
   }
 
+  if (b.action === "check") {
+    // Duolingo-style instant feedback for one question.
+    const { index, answer } = body as { index?: unknown; answer?: unknown };
+    if (typeof b.testId !== "string") return { status: 400, json: { error: "bad_request" } };
+    const test = await deps.store.getTest(b.testId);
+    if (!test) return { status: 404, json: { error: "not_found" } };
+    if (typeof index !== "number" || !Number.isInteger(index) || !test.questions[index]) {
+      return { status: 400, json: { error: "bad_request" } };
+    }
+    const q = test.questions[index];
+
+    return guard(async () => {
+      let verdict: boolean | "ask_ai" =
+        q.type === "mcq"
+          ? gradeMcq(q, typeof answer === "number" ? answer : null)
+          : gradeGapLocal(q, typeof answer === "string" ? answer : "");
+      if (verdict === "ask_ai" && q.type === "gap") {
+        [verdict] = await judgeGaps(deps.llm, [{ sentence: q.sentence, expected: q.answer, given: String(answer) }]);
+        await deps.store.bumpUsage(day, 1);
+      }
+      const result: GrammarResult = {
+        correct: verdict === true,
+        expected: q.type === "mcq" ? q.options[q.answerIndex] : q.answer,
+        explanation_tr: q.explanation_tr,
+      };
+      return { status: 200, json: result };
+    });
+  }
+
   if (b.action === "submit") {
     if (typeof b.testId !== "string") return { status: 400, json: { error: "bad_request" } };
     const test = await deps.store.getTest(b.testId);

@@ -6,8 +6,8 @@ import { GrammarTestView } from "./GrammarTestView";
 beforeEach(() => vi.unstubAllGlobals());
 
 describe("<GrammarTestView>", () => {
-  it("walks through questions, submits answers and shows results", async () => {
-    const bodies: { action: string; answers?: unknown }[] = [];
+  it("checks each answer right away, then submits and shows the score", async () => {
+    const bodies: { action: string; answers?: unknown; index?: number }[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_u: string, init: RequestInit) => {
@@ -23,14 +23,18 @@ describe("<GrammarTestView>", () => {
                   { type: "gap", sentence: "Yesterday I ___ home.", category: "past-simple" },
                 ],
               }
-            : {
-                score: 1,
-                suggestRetest: false,
-                results: [
-                  { correct: true, expected: "have", explanation_tr: "I → have" },
-                  { correct: false, expected: "went", explanation_tr: "go → went" },
-                ],
-              };
+            : body.action === "check"
+              ? body.index === 0
+                ? { correct: true, expected: "have", explanation_tr: "I → have" }
+                : { correct: false, expected: "went", explanation_tr: "go → went" }
+              : {
+                  score: 1,
+                  suggestRetest: false,
+                  results: [
+                    { correct: true, expected: "have", explanation_tr: "I → have" },
+                    { correct: false, expected: "went", explanation_tr: "go → went" },
+                  ],
+                };
         return { status: 200, json: async () => json };
       }),
     );
@@ -41,13 +45,19 @@ describe("<GrammarTestView>", () => {
 
     expect(await screen.findByText(/past-simple/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "have" }));
-    await user.click(screen.getByRole("button", { name: /sonraki/i }));
-    await user.type(screen.getByRole("textbox"), "goed");
-    await user.click(screen.getByRole("button", { name: /bitir/i }));
+    await user.click(screen.getByRole("button", { name: /kontrol et/i }));
+    expect(await screen.findByRole("status")).toHaveClass("good");
+    await user.click(screen.getByRole("button", { name: /devam/i }));
 
-    expect(await screen.findByText("Puan: 1/2")).toBeInTheDocument();
-    expect(screen.getByText("went")).toBeInTheDocument();
-    expect(bodies[1]).toEqual({ action: "submit", testId: "g1", answers: [1, "goed"] });
+    await user.type(screen.getByRole("textbox"), "goed");
+    await user.click(screen.getByRole("button", { name: /kontrol et/i }));
+    expect(await screen.findByText(/yanlış 😿/i)).toBeInTheDocument();
+    expect(screen.getByText("go → went")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /sonucu gör/i }));
+
+    expect(await screen.findByLabelText("Puan: 1/2")).toBeInTheDocument();
+    expect(bodies.map((b) => b.action)).toEqual(["create", "check", "check", "submit"]);
+    expect(bodies[3]).toEqual({ action: "submit", testId: "g1", answers: [1, "goed"] });
   });
 
   it("lets you start the grammar test without a level and offers the level test separately", () => {
