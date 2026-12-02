@@ -28,6 +28,7 @@ export type PublicGrammarQuestion =
 export type GrammarResult = { correct: boolean; expected: string; explanation_tr: string };
 
 const MAX_EXAMPLES = 6;
+const DEFAULT_LEVEL: Level = "A2";
 
 function toPublic(q: GrammarQuestion): PublicGrammarQuestion {
   return q.type === "mcq"
@@ -52,8 +53,8 @@ export async function handleGrammar(deps: GrammarDeps, body: unknown): Promise<H
   const day = istanbulDay(deps.now);
 
   if (b.action === "create") {
-    const level = await deps.store.getLevel();
-    if (!level) return { status: 409, json: { error: "no_level" } };
+    // No placement yet: a general A2 test still works, so the tab is never locked.
+    const level = (await deps.store.getLevel()) ?? DEFAULT_LEVEL;
     if (isOverLimit(await deps.store.getUsage(day), deps.limit)) {
       return { status: 429, json: { error: "daily_limit" } };
     }

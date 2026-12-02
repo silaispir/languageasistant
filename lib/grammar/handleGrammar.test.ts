@@ -78,11 +78,12 @@ describe("handleGrammar create", () => {
     expect(s.bumpUsage).toHaveBeenCalledWith("2026-12-02", 3);
   });
 
-  it("asks for a placement test first when there is no level", async () => {
+  it("writes a general A2 test when there is no level yet", async () => {
     const s = store({ getLevel: vi.fn().mockResolvedValue(null) });
-    const { client } = anthropic();
+    const { client, parse } = anthropic({ stop_reason: "end_turn", parsed_output: { questions: QUESTIONS.map(rawOf) } });
     const res = await handleGrammar({ store: s, llm: client, now: NOW, limit: 200 }, { action: "create" });
-    expect(res).toEqual({ status: 409, json: { error: "no_level" } });
+    expect(res.status).toBe(200);
+    expect(parse.mock.calls[0][0].messages[0].content).toContain("Learner level: A2");
   });
 });
 

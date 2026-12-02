@@ -22,8 +22,8 @@ async function ChatLoader() {
   const auth = await getAllowedUser();
   if (!auth) redirect("/login");
 
+  // No level yet is fine: Mochi starts with simple English.
   const level = await createChatStore(auth.supabase, auth.userId).getLevel();
-  if (!level) redirect("/placement");
 
   const { data } = await auth.supabase
     .from("messages")

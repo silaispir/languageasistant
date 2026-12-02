@@ -33,6 +33,12 @@ const ok = {
 };
 
 describe("handleChat", () => {
+  it("tells Mochi the reply is spoken when spoken is true", async () => {
+    const { client, parse } = fakeAnthropic(ok);
+    await handleChat({ store: fakeStore(), llm: client, now: NOW, limit: 200 }, { text: "hi", spoken: true });
+    expect(parse.mock.calls[0][0].system).toMatch(/read aloud/i);
+  });
+
   it("returns 429 at the daily limit without calling Claude", async () => {
     const store = fakeStore({ getUsage: vi.fn().mockResolvedValue(200) });
     const { client, parse } = fakeAnthropic(ok);

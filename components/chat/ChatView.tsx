@@ -6,6 +6,7 @@ import { AppHeader } from "@/components/nav/AppHeader";
 import { PixelButton } from "@/components/pixel/PixelButton";
 import type { ChatTurn, Level } from "@/lib/ai/schemas";
 import { MAX_MESSAGE_CHARS } from "@/lib/chat/validate";
+import { speak, stopSpeaking } from "@/lib/speech";
 import { MessageBubble } from "./MessageBubble";
 import { TopicChips } from "./TopicChips";
 import type { UiMessage } from "./types";
@@ -20,7 +21,22 @@ export function ChatView({ initialMessages, level }: Props) {
   const [status, setStatus] = useState<Status>("idle");
   const [mood, setMood] = useState<MochiMood>("idle");
   const [pending, setPending] = useState<string | null>(null);
+  const [voice, setVoice] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // Remembered choice; localStorage only exists in the browser.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setVoice(localStorage.getItem("mochi-voice") === "on");
+    return stopSpeaking;
+  }, []);
+
+  function toggleVoice() {
+    const next = !voice;
+    setVoice(next);
+    localStorage.setItem("mochi-voice", next ? "on" : "off");
+    if (!next) stopSpeaking();
+  }
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ behavior: "smooth" });
@@ -44,6 +60,7 @@ export function ChatView({ initialMessages, level }: Props) {
       if (!res.ok) throw new Error(String(res.status));
       const turn = (await res.json()) as ChatTurn;
       setMessages((m) => [...m, { role: "assistant", content: turn.reply, corrections: turn.corrections }]);
+      if (voice) speak(turn.reply);
       setPending(null);
       setStatus("idle");
       setMood("happy");
@@ -68,7 +85,28 @@ export function ChatView({ initialMessages, level }: Props) {
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
       <AppHeader mood={mood} level={level} />
-      <TopicChips value={topic} onChange={setTopic} />
+      <div style={{ display: "flex", alignItems: "center" }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <TopicChips value={topic} onChange={setTopic} />
+        </div>
+        <button
+          type="button"
+          onClick={toggleVoice}
+          aria-pressed={voice}
+          aria-label={voice ? "Sesi kapat" : "Sesi aç"}
+          title={voice ? "Mochi sesli konuşuyor" : "Mochi sessiz"}
+          style={{
+            margin: "0 10px 0 0",
+            fontSize: 18,
+            padding: "2px 8px",
+            border: "3px solid var(--ink)",
+            background: voice ? "var(--accent)" : "#fff",
+            cursor: "pointer",
+          }}
+        >
+          {voice ? "🔊" : "🔇"}
+        </button>
+      </div>
       <div
         style={{ flex: 1, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 10 }}
       >

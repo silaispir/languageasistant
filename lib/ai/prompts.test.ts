@@ -24,6 +24,13 @@ describe("buildChatSystemPrompt", () => {
     expect(p).toMatch(/do not (add|record) .*correction/i);
   });
 
+  it("asks for short, emoji-free replies when they are read aloud", () => {
+    const p = buildChatSystemPrompt("A2", undefined, true);
+    expect(p).toMatch(/read aloud/i);
+    expect(p).toMatch(/no emoji/i);
+    expect(buildChatSystemPrompt("A2")).not.toMatch(/read aloud/i);
+  });
+
   it("passes the chosen topic through", () => {
     expect(buildChatSystemPrompt("B2", "travel")).toContain("travel");
   });

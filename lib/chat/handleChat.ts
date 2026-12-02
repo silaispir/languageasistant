@@ -11,7 +11,7 @@ export type HandlerResult = { status: number; json: unknown };
 export const HISTORY_LIMIT = 20;
 
 export async function handleChat(deps: ChatDeps, body: unknown): Promise<HandlerResult> {
-  const { text, topic } = (body ?? {}) as { text?: unknown; topic?: unknown };
+  const { text, topic, spoken } = (body ?? {}) as { text?: unknown; topic?: unknown; spoken?: unknown };
   const valid = validateMessage(text);
   if (!valid.ok) return { status: 400, json: { error: valid.error } };
 
@@ -31,6 +31,7 @@ export async function handleChat(deps: ChatDeps, body: unknown): Promise<Handler
       history: [...recent, { role: "user", content: valid.text }],
       level,
       topic: typeof topic === "string" && topic.trim() ? topic.trim().slice(0, 60) : undefined,
+      spoken: spoken === true,
     });
   } catch (e) {
     if (e instanceof AiError) {
