@@ -62,8 +62,8 @@ export function HomeView({ level, streak }: Props) {
               <Link
                 key={item.href}
                 href={item.href}
-                className="menu-card anim-pop"
-                style={{ animationDelay: `${120 + i * 110}ms` }}
+                className="menu-card"
+                style={{ animationDelay: `${150 + i * 130}ms` }}
               >
                 <span className="icon" style={{ background: item.color }} aria-hidden>
                   {item.icon}
