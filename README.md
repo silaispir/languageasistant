@@ -73,7 +73,7 @@ npm run dev
    - **Site URL:** yayın adresi
    - **Redirect URLs:** `https://<yayın-adresi>/auth/callback`
 
-`ALLOWED_EMAILS` listesinde olmayan biri Google ile giriş yapsa bile uygulamaya giremez; böylece API kredini sadece sen kullanırsın.
+`ALLOWED_EMAILS` listesinde olmayan biri Google ile giriş yapsa bile uygulamaya giremez; böylece API kredini sadece sen kullanırsın. Herkesin girebilmesi için `ALLOWED_EMAILS=*` yaz (her kullanıcı yine `DAILY_MESSAGE_LIMIT` ile sınırlı kalır).
 
 ---
 

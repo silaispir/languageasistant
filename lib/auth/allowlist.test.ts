@@ -14,4 +14,11 @@ describe("isAllowedEmail", () => {
   it("rejects everyone when the list is empty", () => {
     expect(isAllowedEmail("a@b.com", "")).toBe(false);
   });
+  it("allows everyone with an email when the list is *", () => {
+    expect(isAllowedEmail("friend@mail.com", "*")).toBe(true);
+    expect(isAllowedEmail("friend@mail.com", "sila@gmail.com, *")).toBe(true);
+  });
+  it("still rejects a missing email with *", () => {
+    expect(isAllowedEmail(undefined, "*")).toBe(false);
+  });
 });
